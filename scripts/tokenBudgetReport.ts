@@ -12,7 +12,8 @@
  * Token heuristics (documented, not a tokenizer):
  *   - raw STEP text  ≈ bytes / 3.5
  *   - graph JSON     ≈ chars / 3.5  (computed on the compact serialization)
- * `source.estimatedTokens` is the same / 3.5 estimate computed at export time.
+ * The estimate is computed here from the serialized graph — it is not stored in
+ * the graph (`source` carries no `estimatedTokens` field).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -32,7 +33,6 @@ interface Row {
   graphTokens: number;
   nodes: number;
   edges: number;
-  sourceEstimatedTokens: number;
   tokenReduction: number; // rawTokens / graphTokens
 }
 
@@ -58,7 +58,6 @@ for (const file of files) {
     graphTokens,
     nodes: graph.source.nodeCount,
     edges: graph.source.edgeCount,
-    sourceEstimatedTokens: graph.source.estimatedTokens,
     tokenReduction: rawTokens / graphTokens,
   });
 }
@@ -66,12 +65,12 @@ for (const file of files) {
 fs.writeFileSync(
   path.join(graphsDir, "token-budget.csv"),
   [
-    "fixture,schema,topologySource,rawBytes,rawTokens,graphBytesPretty,graphTokens,nodes,edges,sourceEstimatedTokens,tokenReduction",
+    "fixture,schema,topologySource,rawBytes,rawTokens,graphBytesPretty,graphTokens,nodes,edges,tokenReduction",
     ...rows.map((row) =>
       [
         row.fixture, row.schema, row.topologySource,
         row.rawBytes, row.rawTokens, row.graphBytesPretty, row.graphTokens,
-        row.nodes, row.edges, row.sourceEstimatedTokens,
+        row.nodes, row.edges,
         row.tokenReduction.toFixed(2),
       ].join(",")
     ),

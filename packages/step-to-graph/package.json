@@ -1,0 +1,56 @@
+{
+  "name": "step-to-graph",
+  "version": "0.2.0",
+  "description": "Convert STEP (AP203/AP214/AP242) files into a deterministic, grouped JSON graph — faces, features, PMI, and topology references (graphVersion 2).",
+  "keywords": [
+    "step",
+    "stp",
+    "cad",
+    "gd&t",
+    "pmi",
+    "ap242",
+    "ap203",
+    "occt",
+    "graph",
+    "json"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "step-to-graph": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/verifyExport.ts",
+    "verify": "tsx scripts/verifyExport.ts",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "dependencies": {
+    "occt-import-js": "^0.0.23"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "~5.8.2"
+  }
+}

@@ -13,7 +13,7 @@
  *    carrying `midpoint`/`faceNormals`/`contacts`.
  * 2. `exportGraph` with a real tessellation parse of the cube fixture enriched
  *    with kernel-style attributes — the exported graph must use the kernel
- *    values (adjacency edges exactly 90°, `kernelGeometry: true`), and the
+ *    values (edge relations exactly 90°, `kernelGeometry: true`), and the
  *    same input without the kernel attributes must fall back to the
  *    TypeScript path (`kernelGeometry: false`).
  *
@@ -256,19 +256,21 @@ assert.equal(
   "kernel-driven graph export must be byte-identical across runs"
 );
 assert.equal(graph.source.kernelGeometry, true, "kernel graph attributes drive the graph");
-assert.equal(graph.nodes.filter((n) => n.nodeType === "face").length, 6);
-assert.equal(graph.edges.filter((e) => e.nodeType === "adjacency").length, 12);
+const faceNodes = graph.nodes.face || [];
+const edgeRecords = graph.edges.edge || [];
+assert.equal(faceNodes.length, 6);
+assert.equal(edgeRecords.length, 12);
 
-for (const edge of graph.edges.filter((e) => e.nodeType === "adjacency")) {
-  assert.equal(edge.geometrySource, "occt", `adjacency ${edge.id} is kernel-derived`);
-  assert.equal(edge.convexity, "convex", `adjacency ${edge.id} convex`);
+for (const edge of edgeRecords) {
+  assert.equal(edge.geometrySource ?? graph.source.geometrySource, "occt", `edge ${edge.id} is kernel-derived`);
+  assert.equal(edge.convexity, "convex", `edge ${edge.id} convex`);
   assert.ok(
     Math.abs(Number(edge.dihedralDeg) - 90) < 1e-3,
-    `adjacency ${edge.id} dihedral ~90 got ${edge.dihedralDeg}`
+    `edge ${edge.id} dihedral ~90 got ${edge.dihedralDeg}`
   );
 }
-for (const face of graph.nodes.filter((n) => n.nodeType === "face")) {
-  assert.equal(face.geometrySource, "occt", `face ${face.id} analytic is kernel-derived`);
+for (const face of faceNodes) {
+  assert.equal(face.geometrySource ?? graph.source.geometrySource, "occt", `face ${face.id} analytic is kernel-derived`);
   assert.ok(
     (face.analytic as { plane?: unknown } | undefined)?.plane,
     `face ${face.id} exact OCCT plane`
@@ -292,8 +294,8 @@ const fallbackGraph = exportGraph({
   occtResult: { ...occtResult, meshes: fallbackMeshes, edges: fallbackEdges },
 });
 assert.equal(fallbackGraph.source.kernelGeometry, false, "without kernel data, geometry is TS-derived");
-for (const edge of fallbackGraph.edges.filter((e) => e.nodeType === "adjacency")) {
-  assert.equal(edge.geometrySource, "ts", `fallback adjacency ${edge.id} uses TS math`);
+for (const edge of fallbackGraph.edges.edge || []) {
+  assert.equal(edge.geometrySource ?? fallbackGraph.source.geometrySource, "ts", `fallback edge ${edge.id} uses TS math`);
   assert.equal(edge.convexity, "convex");
   assert.ok(Math.abs(Number(edge.dihedralDeg) - 90) < 1e-3, "ts fallback dihedral ~90");
 }
@@ -301,5 +303,5 @@ for (const edge of fallbackGraph.edges.filter((e) => e.nodeType === "adjacency")
 console.log(
   `Kernel graph attributes verified on ${baseName}: ` +
   `${graph.source.nodeCount} nodes / ${graph.source.edgeCount} edges, ` +
-  "12 kernel-only adjacency classifications, deterministic, fallback intact."
+  "12 kernel-only edge classifications, deterministic, fallback intact."
 );

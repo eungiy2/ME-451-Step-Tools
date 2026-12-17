@@ -44,31 +44,45 @@ const listFixtures = (): { file: string; schema: string }[] => {
 };
 
 const renderSummary = (graph: ExportGraphResult): string => {
-  const nodeCounts = new Map<string, number>();
-  const edgeCounts = new Map<string, number>();
-  graph.nodes.forEach((node) => nodeCounts.set(node.nodeType, (nodeCounts.get(node.nodeType) || 0) + 1));
-  graph.edges.forEach((edge) => edgeCounts.set(edge.nodeType, (edgeCounts.get(edge.nodeType) || 0) + 1));
+  const nodeCounts = new Map<string, number>(
+    Object.entries(graph.nodes).map(([type, records]) => [type, records.length])
+  );
+  const edgeCounts = new Map<string, number>(
+    Object.entries(graph.edges).map(([type, records]) => [type, records.length])
+  );
 
-  const featureLines = graph.nodes
-    .filter((node) => node.nodeType === "feature")
-    .map((node) =>
-      `- ${node.id} ${node.kind} (diameter=${node.diameter ?? node.pilotDiameter ?? "-"}mm, `
-      + `memberFaces=${(node.memberFaces as string[] | undefined)?.length ?? 0})`
-    )
+  const memberCounts = new Map<string, number>();
+  (graph.edges.memberFace || []).forEach((edge) => {
+    const sourceId = String(edge.sourceId || "");
+    memberCounts.set(sourceId, (memberCounts.get(sourceId) || 0) + 1);
+  });
+
+  const featureLines = (graph.nodes.feature || [])
+    .map((node) => {
+      const diameters = Array.isArray(node.diameters) && (node.diameters as number[]).length > 0
+        ? (node.diameters as number[]).join("/")
+        : "-";
+      return `- ${node.id} (diameters=${diameters}mm, `
+        + `memberFaces=${memberCounts.get(String(node.id)) ?? 0})`;
+    })
     .join("\n");
 
-  const facetConcave = graph.nodes.filter((node) => node.nodeType === "face" && node.convexity === "concave").length;
-  const facetConvex = graph.nodes.filter((node) => node.nodeType === "face" && node.convexity === "convex").length;
-  const partNode = graph.nodes.find((node) => node.nodeType === "part");
+  const faceNodes = graph.nodes.face || [];
+  const facetConcave = faceNodes.filter((node) => node.convexity === "concave").length;
+  const facetConvex = faceNodes.filter((node) => node.convexity === "convex").length;
+  const partNode = graph.nodes.part?.[0];
   const resolution = partNode?.pmiResolution as { resolved?: number; missing?: number; ambiguous?: number } | undefined;
   const resolutionLine = resolution
     ? `  PMI resolution: resolved=${resolution.resolved} missing=${resolution.missing} ambiguous=${resolution.ambiguous}`
     : "  PMI resolution: (none)";
+  // Token estimate is kept out of the graph (source has no estimatedTokens);
+  // the summary preview computes the same ~3.5 chars/token heuristic locally.
+  const estimatedTokens = Math.max(1, Math.round(JSON.stringify(graph).length / 3.5));
 
   return [
     `Graph: ${graph.source.fileName}`,
     `  schema=${graph.source.schema}  stableHash=${graph.source.stableHash}`,
-    `  nodes=${graph.source.nodeCount}  edges=${graph.source.edgeCount}  ~${graph.source.estimatedTokens} tokens`,
+    `  nodes=${graph.source.nodeCount}  edges=${graph.source.edgeCount}  ~${estimatedTokens} tokens`,
     `  Nodes: ${[...nodeCounts.entries()].map(([k, v]) => `${k}=${v}`).join(", ")}`,
     `  Edges: ${[...edgeCounts.entries()].map(([k, v]) => `${k}=${v}`).join(", ")}`,
     resolutionLine,
@@ -88,7 +102,7 @@ const run = async () => {
     return localOcct;
   };
 
-  const results: { file: string; ok: boolean; source?: string; error?: string }[] = [];
+  const results: { file: string; ok: boolean; source?: string; kernel?: boolean; error?: string }[] = [];
   for (const { file, schema } of listFixtures()) {
     const baseName = path.basename(file).replace(/\.stp$/i, "");
     try {
@@ -136,7 +150,7 @@ const run = async () => {
 
       fs.writeFileSync(
         path.join(outDir, `${baseName}.graph.json`),
-        JSON.stringify(graph, null, 2),
+        JSON.stringify(graph),
         "utf-8"
       );
       fs.writeFileSync(
@@ -144,7 +158,7 @@ const run = async () => {
         renderSummary(graph),
         "utf-8"
       );
-      results.push({ file: baseName, ok: true, source: topologySource });
+      results.push({ file: baseName, ok: true, source: topologySource, kernel: graph.source.kernelGeometry });
     } catch (error) {
       results.push({
         file: baseName,
@@ -166,6 +180,21 @@ const run = async () => {
   if (failed.length > 0) {
     console.error(`\n${failed.length}/${results.length} fixtures failed.`);
     process.exitCode = 1;
+  }
+
+  if (nativeWrapperUrl) {
+    const mixedKernel = results.filter((result) => result.ok && result.kernel === false);
+    if (mixedKernel.length > 0) {
+      console.error(
+        `\nKERNEL GAP: native wrapper was used but ${mixedKernel.length} fixture(s) exported with`
+        + ` TypeScript fallback geometry (kernelGeometry: false):`
+      );
+      mixedKernel.forEach((result) => console.error(`  - ${result.file}`));
+      console.error(
+        `  Fix the wrapper contacts (native/occt-topology-wrapper/README.md) so every adjacency`
+        + ` is kernel-classified, then re-export. See scripts/verifyKernelGeometryCorpus.ts.`
+      );
+    }
   }
 };
 

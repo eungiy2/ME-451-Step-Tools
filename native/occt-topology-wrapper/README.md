@@ -30,7 +30,12 @@ side):
 - **`brep_face_descriptors[].centroid_point` / `.centroid_normal`** — the
   surface point nearest the face center of gravity (`GeomAPI_ProjectPointOnSurf`)
   and the outward unit normal there (used for the interior-side probe in the
-  dihedral classification).
+  dihedral classification). For the axis-degenerate case (a face whose surface
+  center of mass lies on the rotation axis of a cylinder/cone/sphere/torus,
+  where the nearest-point projection is non-unique and returns no point), the
+  wrapper falls back to the face's restricted surface UV-range midpoint so the
+  probe data — and therefore `breaks[].contacts` for every incident pair — is
+  still produced.
 - **`brep_edges[].midpoint`** — the edge 3D curve midpoint
   (`BRepAdaptor_Curve::Value` at the parametric midpoint).
 - **`brep_edges[].normals`** — per-incident-face outward unit normal at the

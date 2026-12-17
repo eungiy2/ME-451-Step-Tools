@@ -118,7 +118,7 @@ Screenshots are outside the repository:
 ## Stable Signature Checkpoint
 
 Native faces, edges, loops, and vertices now receive versioned
-`occt:v1:<kind>:<hash>` signatures that do not depend on viewer numbering,
+`occt:<version>:<kind>:<hash>` signatures that do not depend on viewer numbering,
 payload ordering, edge traversal direction, loop start position, or
 tessellation deflection.
 

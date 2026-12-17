@@ -30,6 +30,8 @@ The application can load every bundled STEP template and currently supports:
   dimensional callouts, including standalone linear position FCF leaders.
 - Solid, x-ray, wire, and hidden-edge viewport styles; face/edge/vertex
   hover and selection; camera and visibility controls.
+- Deterministic JSON graph export of the loaded part (geometry, PMI, derived
+  features/zones); see `docs/GRAPH_SPEC.md`.
 
 Support is intentionally incomplete for profile, orientation, form, runout,
 and the remainder of angular/geometric tolerance presentation. The parser may
@@ -74,6 +76,21 @@ STEP PMI semantics
 ```
 
 Do not bypass this flow with presentation proximity or sample-specific IDs.
+
+### Graph Export
+
+- `src/utils/graphExporter.ts` serializes the loaded part as versioned JSON.
+- The graph has three layers: `geometry`, `pmi`, and `derived`.
+- Geometry is face-level and includes conditional B-Rep entities only when they
+  exist in both the STEP file and the native runtime B-Rep graph. Missing
+  `stepped` mapping is reported as `stepMapped: false`, not treated as a fatal
+  exclusion.
+- PMI associations reuse `pmiTopologyReferences.ts`; unresolved and ambiguous
+  targets stay explicit.
+- Exact boundary curves, mesh fallback, and 3D reconstruction belong to a
+  separate package, not this exporter.
+- The graph is deterministic: fixed precision, sorted output, stable IDs, no
+  timestamp.
 
 ## Rendering Rules That Must Survive
 

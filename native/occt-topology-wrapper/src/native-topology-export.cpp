@@ -561,14 +561,45 @@ void WriteNativeTopology (
 
         const Handle(Geom_Surface)& faceSurface = BRep_Tool::Surface (face);
         gp_Pnt nearestCentroidPoint;
-        Standard_Real centroidU, centroidV;
-        if (NearestSurfacePoint (
-                faceSurface,
-                centroid,
-                nearestCentroidPoint,
-                centroidU,
-                centroidV
-            )) {
+        Standard_Real centroidU = 0.0;
+        Standard_Real centroidV = 0.0;
+        Standard_Boolean centroidFound = NearestSurfacePoint (
+            faceSurface,
+            centroid,
+            nearestCentroidPoint,
+            centroidU,
+            centroidV
+        );
+
+        // Fallback for the axis-degenerate projection. GeomAPI_ProjectPointOnSurf
+        // reports no nearest point when the reference (the face's surface center of
+        // mass, computed by BRepGProp::SurfaceProperties above) lies on the rotation
+        // axis of a cylinder/cone/sphere/torus, where every surface point is
+        // equidistant and the projection is non-unique. Use the face's restricted
+        // surface UV-range midpoint instead: a deterministic on-surface point whose
+        // outward normal is equally valid for the interior-side adjacency probe.
+        // This unblocks edge.contacts for every incident pair whose smaller face is
+        // such a surface (previously those pairs fell back to TS-side dihedral).
+        if (!centroidFound) {
+            try {
+                BRepAdaptor_Surface surface (face, true);
+                const Standard_Real uFirst = surface.FirstUParameter ();
+                const Standard_Real uLast = surface.LastUParameter ();
+                const Standard_Real vFirst = surface.FirstVParameter ();
+                const Standard_Real vLast = surface.LastVParameter ();
+                if (uFirst <= uLast && vFirst <= vLast &&
+                    std::isfinite (uFirst) && std::isfinite (uLast) &&
+                    std::isfinite (vFirst) && std::isfinite (vLast)) {
+                    centroidU = (uFirst + uLast) * 0.5;
+                    centroidV = (vFirst + vLast) * 0.5;
+                    nearestCentroidPoint = surface.Value (centroidU, centroidV);
+                    centroidFound = Standard_True;
+                }
+            } catch (const Standard_Failure&) {
+            }
+        }
+
+        if (centroidFound) {
             emscripten::val centroidPointValue (emscripten::val::array ());
             WritePoint (centroidPointValue, nearestCentroidPoint);
             faceObject.set ("centroid_point", centroidPointValue);

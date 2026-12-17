@@ -74,11 +74,13 @@ assert.equal(
 );
 
 // Base substrate
-assert.equal(graph.nodes.filter((n) => n.nodeType === "face").length, 6);
-assert.equal(graph.edges.filter((e) => e.nodeType === "adjacency").length, 12);
+const faceNodes = graph.nodes.face || [];
+const edgeRecords = graph.edges.edge || [];
+assert.equal(faceNodes.length, 6);
+assert.equal(edgeRecords.length, 12);
 
 // Every cube edge is convex with a ~90° dihedral.
-for (const edge of graph.edges.filter((e) => e.nodeType === "adjacency")) {
+for (const edge of edgeRecords) {
   assert.equal(edge.convexity, "convex", `cube edge ${edge.id} should be convex`);
   assert.ok(Math.abs(Number(edge.dihedralDeg) - 90) < 1e-3, `dihedral ~90 got ${edge.dihedralDeg}`);
 }
@@ -86,13 +88,13 @@ for (const edge of graph.edges.filter((e) => e.nodeType === "adjacency")) {
 // Negative control: no PMI on the geometry-only cube.
 for (const nodeType of ["datum", "datumReferenceFrame", "toleranceValue", "toleranceZone", "dimension", "feature"]) {
   assert.equal(
-    graph.nodes.filter((n) => n.nodeType === nodeType).length,
+    graph.nodes[nodeType]?.length || 0,
     0,
     `cube should have no ${nodeType} nodes`
   );
 }
 assert.equal(graph.source.schema, "AP203");
-assert.equal(graph.nodes.filter((n) => n.nodeType === "part").length, 1);
+assert.equal(graph.nodes.part?.length || 0, 1);
 
 // Kernel path gate: when a native wrapper carries the kernel graph attributes
 // (analytic faces, edge contacts), the graph geometry MUST be kernel-derived.
@@ -109,11 +111,10 @@ if (topologySource === "occt" && meshesCarryKernelAnalytic) {
     "native wrapper with kernel attributes must produce a kernel-derived graph"
   );
   assert.equal(
-    graph.edges
-      .filter((edge) => edge.nodeType === "adjacency")
-      .every((edge) => edge.geometrySource === "occt"),
+    (graph.edges.edge || [])
+      .every((edge) => (edge.geometrySource ?? graph.source.geometrySource) === "occt"),
     true,
-    "native wrapper with kernel attributes must classify every adjacency in-kernel"
+    "native wrapper with kernel attributes must classify every edge in-kernel"
   );
 } else {
   assert.equal(

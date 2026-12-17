@@ -1,43 +1,34 @@
 Graph: nist_ctc_05_asme1_ap242-e1
-  schema=AP242  stableHash=0x48b5cae1
-  nodes=230  edges=435  ~46539 tokens
-  Nodes: commonDatum=1, datum=4, datumReferenceFrame=5, dimension=4, face=156, feature=35, part=1, toleranceValue=10, toleranceZone=14
-  Edges: adjacency=340, appliesTo=21, datumOf=4, defines=14, drfReferences=5, memberFace=43, usesDRF=8
-  PMI resolution: resolved=18 missing=15 ambiguous=0
-  Faces: planar/cylindrical/etc via surfaceType; convexity: convex=13 concave=47
+  schema=AP242  stableHash=0xd87066f6
+  nodes=221  edges=427  ~32187 tokens
+  Nodes: commonDatum=1, datum=4, datumReferenceFrame=5, dimension=4, face=156, feature=26, part=1, toleranceValue=10, toleranceZone=14
+  Edges: appliesTo=21, datumOf=4, defines=14, drfReferences=5, edge=331, memberFace=44, usesDRF=8
+  PMI resolution: resolved=0 missing=33 ambiguous=0
+  Faces: planar/cylindrical/etc via surfaceType; convexity: convex=11 concave=44
   Features:
-- feat-1 counterbore (diameter=7.9375mm, memberFaces=2)
-- feat-10 hole (diameter=38.1mm, memberFaces=1)
-- feat-11 hole (diameter=38.1mm, memberFaces=1)
-- feat-12 hole (diameter=38.1mm, memberFaces=1)
-- feat-13 hole (diameter=38.1mm, memberFaces=1)
-- feat-14 hole (diameter=38.1mm, memberFaces=1)
-- feat-15 hole (diameter=38.1mm, memberFaces=1)
-- feat-16 hole (diameter=10.7163mm, memberFaces=2)
-- feat-17 hole (diameter=10.7163mm, memberFaces=2)
-- feat-18 hole (diameter=10.7163mm, memberFaces=2)
-- feat-19 hole (diameter=12.7mm, memberFaces=1)
-- feat-2 counterbore (diameter=7.9375mm, memberFaces=2)
-- feat-20 hole (diameter=12.7mm, memberFaces=2)
-- feat-21 hole (diameter=12.7mm, memberFaces=2)
-- feat-22 hole (diameter=12.7mm, memberFaces=1)
-- feat-23 hole (diameter=12.7mm, memberFaces=1)
-- feat-24 hole (diameter=12.7mm, memberFaces=1)
-- feat-25 hole (diameter=12.7mm, memberFaces=2)
-- feat-26 hole (diameter=12.7mm, memberFaces=1)
-- feat-27 hole (diameter=12.7mm, memberFaces=1)
-- feat-28 hole (diameter=12.7mm, memberFaces=1)
-- feat-29 hole (diameter=12.7mm, memberFaces=1)
-- feat-3 hole (diameter=7.9375mm, memberFaces=1)
-- feat-30 hole (diameter=12.7mm, memberFaces=1)
-- feat-31 hole (diameter=9.13662mm, memberFaces=1)
-- feat-32 hole (diameter=8.39148mm, memberFaces=1)
-- feat-33 hole (diameter=9.09345mm, memberFaces=1)
-- feat-34 hole (diameter=6.52195mm, memberFaces=1)
-- feat-35 hole (diameter=7.03428mm, memberFaces=1)
-- feat-4 hole (diameter=7.9375mm, memberFaces=1)
-- feat-5 hole (diameter=254mm, memberFaces=1)
-- feat-6 hole (diameter=38.1mm, memberFaces=1)
-- feat-7 hole (diameter=38.1mm, memberFaces=1)
-- feat-8 hole (diameter=38.1mm, memberFaces=1)
-- feat-9 hole (diameter=38.1mm, memberFaces=1)
+- feat-1 (diameters=7.9242/38.1mm, memberFaces=2)
+- feat-10 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-11 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-12 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-13 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-14 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-15 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-16 (diameters=10.716/10.7162mm, memberFaces=2)
+- feat-17 (diameters=10.716/10.7162mm, memberFaces=2)
+- feat-18 (diameters=10.716/10.7162mm, memberFaces=2)
+- feat-19 (diameters=12.7mm, memberFaces=2)
+- feat-2 (diameters=7.9242/38.1mm, memberFaces=2)
+- feat-20 (diameters=12.7mm, memberFaces=2)
+- feat-21 (diameters=12.7mm, memberFaces=2)
+- feat-22 (diameters=9.1366mm, memberFaces=1)
+- feat-23 (diameters=8.3914mm, memberFaces=1)
+- feat-24 (diameters=9.0934mm, memberFaces=1)
+- feat-25 (diameters=6.522mm, memberFaces=1)
+- feat-26 (diameters=7.0342mm, memberFaces=1)
+- feat-3 (diameters=7.9242mm, memberFaces=1)
+- feat-4 (diameters=7.9242mm, memberFaces=1)
+- feat-5 (diameters=254mm, memberFaces=1)
+- feat-6 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-7 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-8 (diameters=19.05/38.1mm, memberFaces=2)
+- feat-9 (diameters=19.05/38.1mm, memberFaces=2)

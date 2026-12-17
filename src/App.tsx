@@ -842,7 +842,7 @@ export default function App() {
         faceMapping: customFaceMapping,
       });
       const fileName = `${parsedMetadata.fileName.replace(/\.stp$/i, "")}.graph.json`;
-      const blob = new Blob([JSON.stringify(graph, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(graph)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;

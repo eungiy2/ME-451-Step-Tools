@@ -12,6 +12,7 @@
     "graph:budget": "tsx scripts/tokenBudgetReport.ts",
     "verify:graph": "tsx scripts/verifyGraphExporter.ts",
     "verify:graph:kernel": "tsx scripts/verifyGraphKernelAttributes.ts",
+    "verify:kernel:corpus": "tsx scripts/verifyKernelGeometryCorpus.ts",
     "verify:convexity": "tsx scripts/verifyCylinderFitConvexity.ts",
     "lint": "tsc --noEmit"
   },

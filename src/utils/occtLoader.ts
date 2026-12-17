@@ -116,7 +116,9 @@ const loadStandardOcct = () => {
   standardOcctPromise = (async () => {
     try {
       const occtModule = await import("occt-import-js");
-      const initFunc = occtModule.default || occtModule;
+      const initFunc = (occtModule.default || occtModule) as unknown as (options?: {
+        locateFile?: (name: string) => string;
+      }) => Promise<any>;
       return await initFunc({
         locateFile: (name: string) => `${STANDARD_WASM_BASE_URL}${name}`,
       });

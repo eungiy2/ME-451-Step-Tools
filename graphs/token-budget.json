@@ -7,12 +7,11 @@
       "topologySource": "occt",
       "rawBytes": 1190836,
       "rawTokens": 340239,
-      "graphBytesPretty": 244567,
-      "graphTokens": 46869,
+      "graphBytesPretty": 245053,
+      "graphTokens": 46819,
       "nodes": 212,
       "edges": 452,
-      "sourceEstimatedTokens": 46797,
-      "tokenReduction": 7.259361198233374
+      "tokenReduction": 7.267113778594161
     },
     {
       "fixture": "nist_ctc_01_asme1_ap242-e1",
@@ -20,12 +19,11 @@
       "topologySource": "occt",
       "rawBytes": 396445,
       "rawTokens": 113270,
-      "graphBytesPretty": 217055,
-      "graphTokens": 41579,
+      "graphBytesPretty": 217479,
+      "graphTokens": 41534,
       "nodes": 187,
       "edges": 426,
-      "sourceEstimatedTokens": 41507,
-      "tokenReduction": 2.7242117415041247
+      "tokenReduction": 2.7271632879087013
     },
     {
       "fixture": "nist_ctc_02_asme1_ap242-e2",
@@ -33,12 +31,11 @@
       "topologySource": "occt",
       "rawBytes": 1981342,
       "rawTokens": 566098,
-      "graphBytesPretty": 1003614,
-      "graphTokens": 191639,
+      "graphBytesPretty": 1003222,
+      "graphTokens": 190969,
       "nodes": 837,
       "edges": 1831,
-      "sourceEstimatedTokens": 191566,
-      "tokenReduction": 2.953981183370817
+      "tokenReduction": 2.9643449984028822
     },
     {
       "fixture": "nist_ctc_03_asme1_ap242-e2",
@@ -46,12 +43,11 @@
       "topologySource": "occt",
       "rawBytes": 673846,
       "rawTokens": 192527,
-      "graphBytesPretty": 246423,
-      "graphTokens": 47887,
+      "graphBytesPretty": 246698,
+      "graphTokens": 47828,
       "nodes": 207,
       "edges": 511,
-      "sourceEstimatedTokens": 47815,
-      "tokenReduction": 4.020443961826801
+      "tokenReduction": 4.0254035293133725
     },
     {
       "fixture": "nist_ctc_04_asme1_ap242-e1",
@@ -59,12 +55,11 @@
       "topologySource": "occt",
       "rawBytes": 1287291,
       "rawTokens": 367797,
-      "graphBytesPretty": 835794,
-      "graphTokens": 160548,
+      "graphBytesPretty": 836429,
+      "graphTokens": 160173,
       "nodes": 651,
       "edges": 1649,
-      "sourceEstimatedTokens": 160475,
-      "tokenReduction": 2.2908849689812394
+      "tokenReduction": 2.2962484313835665
     },
     {
       "fixture": "nist_ctc_05_asme1_ap242-e1",
@@ -72,12 +67,11 @@
       "topologySource": "occt",
       "rawBytes": 878030,
       "rawTokens": 250866,
-      "graphBytesPretty": 245335,
-      "graphTokens": 46611,
+      "graphBytesPretty": 245464,
+      "graphTokens": 46489,
       "nodes": 230,
       "edges": 435,
-      "sourceEstimatedTokens": 46539,
-      "tokenReduction": 5.3821201004054835
+      "tokenReduction": 5.396244272838736
     },
     {
       "fixture": "nist_ftc_06_asme1_ap242-e2",
@@ -85,12 +79,11 @@
       "topologySource": "occt",
       "rawBytes": 1971192,
       "rawTokens": 563198,
-      "graphBytesPretty": 385853,
-      "graphTokens": 75225,
+      "graphBytesPretty": 385516,
+      "graphTokens": 74981,
       "nodes": 340,
       "edges": 850,
-      "sourceEstimatedTokens": 75152,
-      "tokenReduction": 7.4868461282818215
+      "tokenReduction": 7.51120950640829
     },
     {
       "fixture": "nist_ftc_07_asme1_ap242-e2",
@@ -98,12 +91,11 @@
       "topologySource": "occt",
       "rawBytes": 1478375,
       "rawTokens": 422393,
-      "graphBytesPretty": 613034,
-      "graphTokens": 120386,
+      "graphBytesPretty": 613133,
+      "graphTokens": 120132,
       "nodes": 463,
       "edges": 1291,
-      "sourceEstimatedTokens": 120313,
-      "tokenReduction": 3.508655491502334
+      "tokenReduction": 3.5160739852828553
     },
     {
       "fixture": "nist_ftc_08_asme1_ap242-e2",
@@ -111,12 +103,11 @@
       "topologySource": "occt",
       "rawBytes": 4722264,
       "rawTokens": 1349218,
-      "graphBytesPretty": 480313,
-      "graphTokens": 92680,
+      "graphBytesPretty": 481271,
+      "graphTokens": 92591,
       "nodes": 447,
       "edges": 956,
-      "sourceEstimatedTokens": 92607,
-      "tokenReduction": 14.557811825636598
+      "tokenReduction": 14.571805035046603
     },
     {
       "fixture": "nist_ftc_09_asme1_ap242-e1",
@@ -124,12 +115,11 @@
       "topologySource": "occt",
       "rawBytes": 6109836,
       "rawTokens": 1745667,
-      "graphBytesPretty": 389942,
-      "graphTokens": 76165,
+      "graphBytesPretty": 390582,
+      "graphTokens": 76099,
       "nodes": 340,
       "edges": 897,
-      "sourceEstimatedTokens": 76092,
-      "tokenReduction": 22.919543097223134
+      "tokenReduction": 22.939421017358967
     },
     {
       "fixture": "nist_ftc_10_asme1_ap242-e2",
@@ -137,12 +127,11 @@
       "topologySource": "occt",
       "rawBytes": 1879881,
       "rawTokens": 537109,
-      "graphBytesPretty": 591064,
-      "graphTokens": 115646,
+      "graphBytesPretty": 591054,
+      "graphTokens": 115382,
       "nodes": 468,
       "edges": 1319,
-      "sourceEstimatedTokens": 115573,
-      "tokenReduction": 4.644423499299586
+      "tokenReduction": 4.655050181137439
     },
     {
       "fixture": "nist_ftc_11_asme1_ap242-e2",
@@ -150,12 +139,11 @@
       "topologySource": "occt",
       "rawBytes": 1946454,
       "rawTokens": 556130,
-      "graphBytesPretty": 74581,
-      "graphTokens": 14327,
+      "graphBytesPretty": 74577,
+      "graphTokens": 14298,
       "nodes": 72,
       "edges": 141,
-      "sourceEstimatedTokens": 14255,
-      "tokenReduction": 38.81691910379005
+      "tokenReduction": 38.89564974122255
     },
     {
       "fixture": "nist_stc_06_asme1_ap242-e3",
@@ -163,12 +151,11 @@
       "topologySource": "occt",
       "rawBytes": 1006401,
       "rawTokens": 287543,
-      "graphBytesPretty": 270903,
-      "graphTokens": 52143,
+      "graphBytesPretty": 270974,
+      "graphTokens": 52018,
       "nodes": 272,
       "edges": 560,
-      "sourceEstimatedTokens": 52071,
-      "tokenReduction": 5.5145081794296456
+      "tokenReduction": 5.527759621669422
     },
     {
       "fixture": "nist_stc_08_asme1_ap242-e3",
@@ -176,12 +163,11 @@
       "topologySource": "occt",
       "rawBytes": 2251152,
       "rawTokens": 643186,
-      "graphBytesPretty": 551487,
-      "graphTokens": 106930,
+      "graphBytesPretty": 552730,
+      "graphTokens": 106850,
       "nodes": 466,
       "edges": 1154,
-      "sourceEstimatedTokens": 106857,
-      "tokenReduction": 6.015019171420556
+      "tokenReduction": 6.019522695367337
     },
     {
       "fixture": "nist_stc_09_asme1_ap242-e3",
@@ -189,12 +175,11 @@
       "topologySource": "occt",
       "rawBytes": 5287678,
       "rawTokens": 1510765,
-      "graphBytesPretty": 303228,
-      "graphTokens": 58896,
+      "graphBytesPretty": 304060,
+      "graphTokens": 58886,
       "nodes": 292,
       "edges": 674,
-      "sourceEstimatedTokens": 58824,
-      "tokenReduction": 25.651402472154306
+      "tokenReduction": 25.655758584383385
     },
     {
       "fixture": "nist_stc_10_asme1_ap242-e2",
@@ -202,12 +187,11 @@
       "topologySource": "occt",
       "rawBytes": 4875056,
       "rawTokens": 1392873,
-      "graphBytesPretty": 465440,
-      "graphTokens": 89176,
+      "graphBytesPretty": 465466,
+      "graphTokens": 88960,
       "nodes": 452,
       "edges": 947,
-      "sourceEstimatedTokens": 89104,
-      "tokenReduction": 15.619370682694896
+      "tokenReduction": 15.657295413669065
     }
   ]
 }

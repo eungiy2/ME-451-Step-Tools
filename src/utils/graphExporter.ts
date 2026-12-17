@@ -1,6 +1,6 @@
 /**
  * Graph exporter — serializes a loaded STEP part into the versioned JSON graph
- * defined by docs/EXPORT_GRAPH_PLAN.md (graphVersion 1).
+ * defined by docs/EXPORT_GRAPH_PLAN.md.
  *
  * Inputs mirror the existing pipeline (App.tsx): parsed STEP semantics + OCCT
  * topology result + the STEP-to-BRep face mapping. The exporter consumes the
@@ -56,23 +56,30 @@ export interface GraphEdge {
 }
 
 export interface ExportGraphResult {
-  graphVersion: 1;
+  graphVersion: 2;
   source: {
     fileName: string;
     fileSize: number;
     schema: string;
     topologySource: string;
+    /** "occt" when the native B-Rep topology was used; "ts" for the
+     *  tessellation fallback. */
+    geometrySource: "occt" | "ts";
+    geometryComplete: boolean;
+    options: { brepTopology: boolean };
     /** True when this graph's geometric attributes (analytic surface
      *  parameters, convexity, adjacency dihedral) were computed inside the
      *  OCCT kernel rather than by the TypeScript tessellation fallback. */
     kernelGeometry: boolean;
+    /** Units in scope for every numeric node/edge field in the graph.
+     *  Field names are deliberately unit-free; consult this block instead. */
+    units: { length: "mm"; area: "mm2"; angle: "deg" };
     stableHash: string;
     nodeCount: number;
     edgeCount: number;
-    estimatedTokens: number;
   };
-  nodes: GraphNode[];
-  edges: GraphEdge[];
+  nodes: Record<string, Record<string, unknown>[]>;
+  edges: Record<string, Record<string, unknown>[]>;
 }
 
 export interface GraphExporterTopology {
@@ -82,6 +89,9 @@ export interface GraphExporterTopology {
   lines?: any[];
   vertices?: any[];
   loops?: any[];
+  solids?: any[];
+  shells?: any[];
+  geometryTopologySource?: string;
 }
 
 export interface GraphExporterInput {
@@ -92,6 +102,9 @@ export interface GraphExporterInput {
     material?: string;
     schema?: string;
   };
+  /** Opt in to conditional B-Rep detail (solid/shell/loop/topologyEdge/vertex).
+   *  The default graph stays face-level. */
+  includeBrepTopology?: boolean;
 }
 
 const canonicalNumber = (value: unknown, digits = 6): number | undefined => {
@@ -441,13 +454,13 @@ export function buildFaceNodes(
               axis: toCanonicalPoint(cylinderFit.axis),
               center: toCanonicalPoint(cylinderFit.center),
               radius: canonicalNumber(cylinderFit.radius),
-              lengthMm: axialExtentOf(positions, cylinderFit),
+              length: axialExtentOf(positions, cylinderFit),
             } }
           : kernelAnalytic?.cone
             ? { cone: {
                 axis: toCanonicalPoint(kernelAnalytic.cone.axis),
                 apex: toCanonicalPoint(kernelAnalytic.cone.apex),
-                semiAngleDeg: canonicalNumber(kernelAnalytic.cone.semiAngleDeg),
+                semiAngle: canonicalNumber(kernelAnalytic.cone.semiAngleDeg),
                 ...(kernelAnalytic.cone.radius !== undefined
                   ? { radius: canonicalNumber(kernelAnalytic.cone.radius) }
                   : {}),
@@ -471,7 +484,7 @@ export function buildFaceNodes(
                         axis: toCanonicalPoint(cylinderFit.axis),
                         center: toCanonicalPoint(cylinderFit.center),
                         radius: canonicalNumber(cylinderFit.radius),
-                        lengthMm: axialExtentOf(positions, cylinderFit),
+                        length: axialExtentOf(positions, cylinderFit),
                       } }
                     : undefined;
 
@@ -493,8 +506,9 @@ export function buildFaceNodes(
     const node: GraphNode = {
       nodeType: "face",
       id,
+      layer: "geometry",
       surfaceType,
-      areaMm2: canonicalNumber(
+      area: canonicalNumber(
         typeof mesh.nativeArea === "number" ? mesh.nativeArea : triangleAreaTotal(positions, indices)
       ),
       ...(convexity ? { convexity } : {}),
@@ -502,6 +516,7 @@ export function buildFaceNodes(
       ...(geometrySource === "occt" ? { geometrySource } : {}),
       ...(stableId ? { stableId } : {}),
       ...(stepped ? { stepped: stepped[0] } : {}),
+      stepMapped: !!stepped,
     };
     nodes.push(node);
   });
@@ -509,7 +524,7 @@ export function buildFaceNodes(
   return { nodes, descriptors };
 }
 
-export function buildAdjacencyEdges(
+export function buildEdgeRelations(
   edges: any[],
   descriptors: Map<string, FaceDescriptor>
 ): GraphEdge[] {
@@ -557,8 +572,9 @@ export function buildAdjacencyEdges(
             : { convexity: "unknown" };
 
         result.push({
-          nodeType: "adjacency",
-          id: `adj-${a}-${b}${j === i + 1 && faceIds.length === 2 ? "" : `-${index}`}`,
+          nodeType: "edge",
+          id: `adj-${sharedEdgeId}-${a}-${b}`,
+          layer: "geometry",
           sourceId: a,
           targetId: b,
           edgeType,
@@ -568,6 +584,7 @@ export function buildAdjacencyEdges(
             : {}),
           sharedEdgeId,
           ...(compactStableId(sharedEdgeStableId) ? { sharedEdgeStableId: compactStableId(sharedEdgeStableId) } : {}),
+          ...(edge.topologySource === "occt" ? { topologyEdgeId: sharedEdgeId } : {}),
           ...(kernelContact ? { geometrySource: "occt" } : faceA && faceB ? { geometrySource: "ts" } : {}),
         });
       }
@@ -598,11 +615,33 @@ const computeDihedralSafe = (
 export interface HoleFeatureCandidate {
   id: string;
   descriptor: FaceDescriptor;
+  /** Fraction of a full 360° cylinder this face spans (area / 2π·r·l). */
+  coverage?: number;
 }
+
+/**
+ * Angular coverage of a concave cylinder face: its triangle area relative to
+ * the full lateral area `2π·r·l` of the fitted cylinder. This is structural
+ * evidence for an LLM — ~1.0 means the face wraps a closed bore, ~0.08–0.5
+ * means an open surface (typically an edge fillet). The graph reports it but
+ * does not draw the semantic conclusion.
+ * Returns undefined when the ratio cannot be computed (no mesh or degenerate
+ * fit).
+ */
+const cylinderAngularCoverage = (descriptor: FaceDescriptor): number | undefined => {
+  const fit = descriptor.cylinder;
+  if (!fit?.valid || fit.radius <= 0 || descriptor.positions.length < 9) return undefined;
+  const length = axialExtentOf(descriptor.positions, fit);
+  if (length === undefined || length <= 0) return undefined;
+  const area = triangleAreaTotal(descriptor.positions, descriptor.indices);
+  if (!Number.isFinite(area) || area <= 0) return undefined;
+  const coverage = area / (2 * Math.PI * fit.radius * length);
+  return Math.min(1.25, Math.max(0, coverage));
+};
 
 export function buildFeatureNodes(
   descriptors: Map<string, FaceDescriptor>
-): { nodes: GraphNode[]; featureCounts: Record<string, number>; memberEdges: GraphEdge[] } {
+): { nodes: GraphNode[]; memberEdges: GraphEdge[] } {
   const cylinders: HoleFeatureCandidate[] = [];
   descriptors.forEach((descriptor, id) => {
     if (
@@ -610,7 +649,7 @@ export function buildFeatureNodes(
       && descriptor.convexity === "concave"
       && descriptor.cylinder
     ) {
-      cylinders.push({ id, descriptor });
+      cylinders.push({ id, descriptor, coverage: cylinderAngularCoverage(descriptor) });
     }
   });
 
@@ -636,7 +675,6 @@ export function buildFeatureNodes(
 
   const nodes: GraphNode[] = [];
   const memberEdges: GraphEdge[] = [];
-  const featureCounts: Record<string, number> = {};
 
   clusters.forEach((cluster, index) => {
     cluster.sort((a, b) => a.descriptor.cylinder!.radius - b.descriptor.cylinder!.radius);
@@ -645,9 +683,23 @@ export function buildFeatureNodes(
     const center = cluster[0].descriptor.cylinder!.center;
 
     const radii = cluster.map((c) => c.descriptor.cylinder!.radius);
-    const distinctRadiusCount = uniqueStrings(radii.map((r) => canonicalNumber(r)?.toFixed(4) || "")).length;
-    const minRadius = Math.min(...radii);
-    const maxRadius = Math.max(...radii);
+    const distinctRadii = uniqueStrings(radii.map((r) => canonicalNumber(r)?.toFixed(4) || ""))
+      .map(Number)
+      .sort((a, b) => a - b);
+    const diameters = distinctRadii
+      .map((radius) => canonicalNumber(radius * 2))
+      .filter((diameter): diameter is number => diameter !== undefined);
+
+    const memberCoverages = cluster
+      .map((candidate) => candidate.coverage)
+      .filter((coverage): coverage is number => coverage !== undefined);
+    const coverageSum = memberCoverages.length === cluster.length
+      ? memberCoverages.reduce((sum, coverage) => sum + coverage, 0)
+      : undefined;
+    // The graph reports structural evidence only — the coaxial concave-cylinder
+    // group, its diameters, total angular coverage, and member faces. Semantic
+    // labels (hole / counterbore / fillet) are intentionally omitted so a wrong
+    // or premature label at export time cannot anchor downstream LLM reasoning.
 
     let depth: number | undefined;
     let maxExtent = -Infinity;
@@ -657,15 +709,14 @@ export function buildFeatureNodes(
     });
     if (Number.isFinite(maxExtent)) depth = canonicalNumber(maxExtent);
 
-    const kind = distinctRadiusCount >= 2 ? "counterbore" : "hole";
-    featureCounts[kind] = (featureCounts[kind] || 0) + 1;
-
     const id = `feat-${index + 1}`;
     nodes.push({
       nodeType: "feature",
       id,
-      kind,
+      layer: "derived",
+      derivedFrom: "geometry",
       provenance: "geometry",
+      ...(coverageSum !== undefined ? { coverage: canonicalNumber(coverageSum) } : {}),
       axis: {
         x: canonicalNumber(axis.x),
         y: canonicalNumber(axis.y),
@@ -676,12 +727,7 @@ export function buildFeatureNodes(
         y: canonicalNumber(center.y),
         z: canonicalNumber(center.z),
       },
-      ...(kind === "counterbore"
-        ? {
-            pilotDiameter: canonicalNumber(minRadius * 2),
-            counterboreDiameter: canonicalNumber(maxRadius * 2),
-          }
-        : { diameter: canonicalNumber(minRadius * 2) }),
+      ...(diameters.length > 0 ? { diameters } : {}),
       ...(depth !== undefined ? { depth } : {}),
       memberFaces,
     });
@@ -689,13 +735,15 @@ export function buildFeatureNodes(
       memberEdges.push({
         nodeType: "memberFace",
         id: `member-${id}-${faceId}`,
+        layer: "derived",
+        derivedFrom: "geometry",
         sourceId: id,
         targetId: faceId,
       });
     });
   });
 
-  return { nodes, featureCounts, memberEdges };
+  return { nodes, memberEdges };
 }
 
 /* ------------------------------------------------------------------ */
@@ -726,8 +774,10 @@ const emitReferenceEdges = (
     edges.push({
       nodeType: edgeType,
       id: `${edgeType}-${sourceId}-${target}-${index}`,
+      layer: "pmi",
       sourceId,
       targetId: target,
+      targetKind: reference.entityKind || (target.startsWith("#") ? "step" : undefined),
       resolution: reference.resolution,
       ...(reference.resolutionReason ? { resolutionReason: reference.resolutionReason } : {}),
       ...(reference.resolution === "ambiguous" && reference.candidateRuntimeIds
@@ -811,6 +861,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
     nodes.push({
       nodeType: "datum",
       id: nodeId,
+      layer: "pmi",
       identifier: datum.identifier,
       entityId: normalizeStepEntityId(datum.entityId),
       datumType,
@@ -830,6 +881,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
     nodes.push({
       nodeType: "datumReferenceFrame",
       id: frameNodeId,
+      layer: "pmi",
       entityId: normalizeStepEntityId(frame.entityId),
       label: frame.label,
       ...(constraints.length > 0 ? { constraints } : {}),
@@ -854,6 +906,8 @@ export function buildPmiNodes(parsed: StepParseResult): {
         nodes.push({
           nodeType: "commonDatum",
           id: targetId,
+          layer: "derived",
+          derivedFrom: "pmi",
           label: references.map((reference) => reference.datumIdentifier).sort().join("-"),
           members,
         });
@@ -868,6 +922,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
       edges.push({
         nodeType: "drfReferences",
         id: `drfref-${frameNodeId}-${precedence}`,
+        layer: "pmi",
         sourceId: frameNodeId,
         targetId,
         precedence,
@@ -887,6 +942,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
       nodes.push({
         nodeType: "dimension",
         id: valueNodeId,
+        layer: "pmi",
         entityId: normalizeStepEntityId(tolerance.entityId),
         entityType: tolerance.type,
         kind: tolerance.dimensionKind,
@@ -903,6 +959,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
       nodes.push({
         nodeType: "toleranceValue",
         id: valueNodeId,
+        layer: "pmi",
         entityId: normalizeStepEntityId(tolerance.entityId),
         type: tolerance.type,
         symbol: tolerance.symbol,
@@ -926,6 +983,8 @@ export function buildPmiNodes(parsed: StepParseResult): {
     nodes.push({
       nodeType: "toleranceZone",
       id: zoneNodeId,
+      layer: "derived",
+      derivedFrom: "pmi",
       shape: dimensional ? "size_limits" : zoneShapeOf(tolerance),
       ...(zoneSize !== undefined ? { size: zoneSize } : {}),
       ...(tolerance.projectedToleranceZoneHeight !== undefined
@@ -940,6 +999,8 @@ export function buildPmiNodes(parsed: StepParseResult): {
     edges.push({
       nodeType: "defines",
       id: `defines-${valueNodeId}-${zoneNodeId}`,
+      layer: "derived",
+      derivedFrom: "pmi",
       sourceId: valueNodeId,
       targetId: zoneNodeId,
     });
@@ -950,6 +1011,7 @@ export function buildPmiNodes(parsed: StepParseResult): {
       edges.push({
         nodeType: "usesDRF",
         id: `usesdrf-${valueNodeId}-${frameNodeId}`,
+        layer: "pmi",
         sourceId: valueNodeId,
         targetId: frameNodeId,
       });
@@ -966,8 +1028,10 @@ export function buildPmiNodes(parsed: StepParseResult): {
       edges.push({
         nodeType: "appliesTo",
         id: `applies-${valueNodeId}-${target}-${index}`,
+        layer: "pmi",
         sourceId: valueNodeId,
         targetId: target,
+        targetKind: reference.entityKind || (target.startsWith("#") ? "step" : undefined),
         resolution: reference.resolution,
         ...(reference.resolutionReason ? { resolutionReason: reference.resolutionReason } : {}),
         ...(reference.resolution === "ambiguous" && reference.candidateRuntimeIds
@@ -1004,14 +1068,6 @@ const compactStableId = (signature: string | undefined): string | undefined => {
   return signature.length <= 48 ? signature : `step:v1:${fnv1a(signature)}`;
 };
 
-const estimateTokens = (nodes: GraphNode[], edges: GraphEdge[]): number => {
-  let characters = 0;
-  for (const node of nodes) characters += JSON.stringify(node).length + 1;
-  for (const edge of edges) characters += JSON.stringify(edge).length + 1;
-  // ~3.5 characters per token is a common heuristic for structured JSON.
-  return Math.max(1, Math.round(characters / 3.5));
-};
-
 const sortNodes = (nodes: GraphNode[]): GraphNode[] =>
   [...nodes].sort((a, b) => (a.nodeType === b.nodeType ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.nodeType < b.nodeType ? -1 : 1));
 
@@ -1022,7 +1078,81 @@ const sortEdges = (edges: GraphEdge[]): GraphEdge[] =>
     return aKey < bKey ? -1 : aKey > bKey ? 1 : 0;
   });
 
-const meshEnvelopeMm = (meshes: any[]): { x?: number; y?: number; z?: number } | null => {
+/** Fields that are inferred by grouping, IDs, or `source`. */
+const OMITTED_RECORD_FIELDS = new Set([
+  "layer",
+  "stepMapped",
+  "memberFaces",
+  "targetKind",
+  "unit",
+  "topologyEdgeId",
+  "stableId",
+  "sharedEdgeStableId",
+  "entityCounts",
+]);
+
+const pruneRecord = (
+  value: unknown,
+  options: { isEdge: boolean; sourceGeometrySource: string }
+): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item) => pruneRecord(item, options));
+  }
+  if (!value || typeof value !== "object") return value;
+
+  const result: Record<string, unknown> = {};
+  Object.entries(value as Record<string, unknown>).forEach(([key, field]) => {
+    if (OMITTED_RECORD_FIELDS.has(key)) return;
+    if (options.isEdge && key === "derivedFrom") return;
+    if (key === "geometrySource" && field === options.sourceGeometrySource) return;
+    if (field === false || field === null || field === undefined) return;
+    result[key] = pruneRecord(field, options);
+  });
+  return result;
+};
+
+const groupNodes = (
+  nodes: GraphNode[],
+  sourceGeometrySource: string
+): Record<string, Record<string, unknown>[]> => {
+  const grouped: Record<string, Record<string, unknown>[]> = {};
+  sortNodes(nodes).forEach((node) => {
+    const { nodeType, ...record } = node;
+    (grouped[nodeType] ||= []).push(
+      pruneRecord(record, { isEdge: false, sourceGeometrySource }) as Record<string, unknown>
+    );
+  });
+  return grouped;
+};
+
+const groupEdges = (
+  edges: GraphEdge[],
+  sourceGeometrySource: string
+): Record<string, Record<string, unknown>[]> => {
+  const grouped: Record<string, Record<string, unknown>[]> = {};
+  sortEdges(edges).forEach((edge) => {
+    const { nodeType, ...record } = edge;
+    (grouped[nodeType] ||= []).push(
+      pruneRecord(record, { isEdge: true, sourceGeometrySource }) as Record<string, unknown>
+    );
+  });
+  return grouped;
+};
+
+const assertGroupIdsUnique = (groups: Record<string, Record<string, unknown>[]>, label: string) => {
+  const seen = new Set<string>();
+  Object.entries(groups).forEach(([group, records]) => {
+    records.forEach((record) => {
+      const id = String(record.id ?? "");
+      if (!id) return;
+      const key = `${group}|${id}`;
+      if (seen.has(key)) throw new Error(`Duplicate ${label} id: ${group}.${id}`);
+      seen.add(key);
+    });
+  });
+};
+
+const meshEnvelope = (meshes: any[]): { x?: number; y?: number; z?: number } | null => {
   let min: [number, number, number] | null = null;
   let max: [number, number, number] | null = null;
   meshes.forEach((mesh) => {
@@ -1044,6 +1174,93 @@ const meshEnvelopeMm = (meshes: any[]): { x?: number; y?: number; z?: number } |
   };
 };
 
+/**
+ * Native B-Rep detail that sits outside the face-level core. These nodes are
+ * emitted only when the loaded STEP shape produced native OCCT topology; the
+ * tessellation fallback is not a substitute.
+ */
+export function buildConditionalBrepNodes(
+  topology: GraphExporterTopology
+): GraphNode[] {
+  if (topology.geometryTopologySource !== "occt") return [];
+  const nodes: GraphNode[] = [];
+
+  const seenVertices = new Set<string>();
+  (topology.vertices || []).forEach((vertex) => {
+    if (!vertex?.id || !vertex?.point || seenVertices.has(vertex.id)) return;
+    seenVertices.add(vertex.id);
+    const stableId = compactStableId(vertex.topologySignature);
+    nodes.push({
+      nodeType: "vertex",
+      id: vertex.id,
+      layer: "geometry",
+      ...(stableId ? { stableId } : {}),
+      stepMapped: false,
+      point: toCanonicalPoint(vertex.point),
+    });
+  });
+
+  const seenLoops = new Set<string>();
+  (topology.loops || []).forEach((loop) => {
+    if (!loop?.id || !loop?.faceId || !Array.isArray(loop.edgeIds) || seenLoops.has(loop.id)) return;
+    seenLoops.add(loop.id);
+    const stableId = compactStableId(loop.topologySignature);
+    nodes.push({
+      nodeType: "loop",
+      id: loop.id,
+      layer: "geometry",
+      faceId: loop.faceId,
+      edgeIds: uniqueStrings(loop.edgeIds.map(String)),
+      ...(stableId ? { stableId } : {}),
+      stepMapped: false,
+    });
+  });
+
+  const seenEdges = new Set<string>();
+  (topology.edges || []).forEach((edge) => {
+    if (!edge?.id || seenEdges.has(edge.id)) return;
+    seenEdges.add(edge.id);
+    const stableId = compactStableId(edge.topologySignature);
+    const stepped = normalizeStepEntityId(edge.stepEntityId || "");
+    nodes.push({
+      nodeType: "topologyEdge",
+      id: edge.id,
+      layer: "geometry",
+      ...(stableId ? { stableId } : {}),
+      ...(stepped ? { stepped } : {}),
+      stepMapped: !!stepped,
+      vertices: uniqueStrings((edge.vertexIds || []).map(String)),
+      faces: uniqueStrings((edge.parentFaceIds || []).map(String)),
+      curveType: typeof edge.curveType === "string" ? edge.curveType : "other",
+    });
+  });
+
+  (topology.solids || []).forEach((solid) => {
+    if (!solid?.id) return;
+    nodes.push({
+      nodeType: "solid",
+      id: solid.id,
+      layer: "geometry",
+      shellIds: uniqueStrings((solid.shellIds || []).map(String)),
+    });
+  });
+
+  (topology.shells || []).forEach((shell) => {
+    if (!shell?.id) return;
+    nodes.push({
+      nodeType: "shell",
+      id: shell.id,
+      layer: "geometry",
+      faceIds: uniqueStrings((shell.faceIds || shell.faces || []).map((face: any) =>
+        typeof face === "string" ? face : face?.faceId
+      ).filter(Boolean)),
+      closed: shell.closed === true,
+    });
+  });
+
+  return nodes;
+}
+
 export function exportGraph(input: GraphExporterInput): ExportGraphResult {
   const { parsed, occtResult } = input;
   const faceMapping = input.faceMapping
@@ -1053,19 +1270,22 @@ export function exportGraph(input: GraphExporterInput): ExportGraphResult {
   const edgeList = (occtResult.edges && occtResult.edges.length ? occtResult.edges : occtResult.lines || []) as any[];
 
   const { nodes: faceNodes, descriptors } = buildFaceNodes(meshList, faceMapping);
-  const adjacencyEdges = buildAdjacencyEdges(edgeList, descriptors);
-  const { nodes: featureNodes, featureCounts, memberEdges } = buildFeatureNodes(descriptors);
+  const conditionalNodes = input.includeBrepTopology
+    ? buildConditionalBrepNodes(occtResult)
+    : [];
+  const edgeRelations = buildEdgeRelations(edgeList, descriptors);
+  const { nodes: featureNodes, memberEdges } = buildFeatureNodes(descriptors);
   const { nodes: pmiNodes, edges: pmiEdges } = buildPmiNodes(parsed);
 
   // True when all adjacency classifications on this run came from the OCCT
   // kernel (exact normals + in-kernel dihedral/probe) rather than the
   // TypeScript tessellation fallback.
   const kernelGeometry =
-    adjacencyEdges.length > 0
-    && adjacencyEdges.every((edge) => edge.geometrySource === "occt");
+    edgeRelations.length > 0
+    && edgeRelations.every((edge) => edge.geometrySource === "occt");
 
   const dimensions = parsed.dimensions || { width: 0, length: 0, estimatedThickness: 0 };
-  const envelopeMm = meshEnvelopeMm(meshList) || {
+  const envelope = meshEnvelope(meshList) || {
     x: canonicalNumber(dimensions.width),
     y: canonicalNumber(dimensions.length),
     z: canonicalNumber(dimensions.estimatedThickness),
@@ -1077,19 +1297,19 @@ export function exportGraph(input: GraphExporterInput): ExportGraphResult {
   const partNode: GraphNode = {
     nodeType: "part",
     id: "part-1",
+    layer: "geometry",
     name: parsed.fileName,
     material: input.partMetadata?.material ?? null,
     schema,
-    envelopeMm,
-    featureCounts,
+    envelope,
     ...(parsed.topologyReferenceSummary
       ? { pmiResolution: parsed.topologyReferenceSummary }
       : {}),
     ...(parsed.entitiesSummary ? { entityCounts: parsed.entitiesSummary } : {}),
   };
 
-  const nodes = sortNodes([partNode, ...faceNodes, ...featureNodes, ...pmiNodes]);
-  const edges = sortEdges([...adjacencyEdges, ...memberEdges, ...pmiEdges]);
+  const nodes = sortNodes([partNode, ...faceNodes, ...conditionalNodes, ...featureNodes, ...pmiNodes]);
+  const edges = sortEdges([...edgeRelations, ...memberEdges, ...pmiEdges]);
 
   const stableHash = fnv1a(
     nodes.map((node) => `${node.nodeType}:${node.id}`).join("|")
@@ -1097,20 +1317,31 @@ export function exportGraph(input: GraphExporterInput): ExportGraphResult {
     + edges.map((edge) => `${edge.nodeType}:${edge.sourceId}->${edge.targetId}`).join("|")
   );
 
+  const topologySource = (occtResult as any)?.geometryTopologySource || "unknown";
+  const nativeTopology = topologySource === "occt";
+  const geometrySource = nativeTopology ? "occt" : "ts";
+  const groupedNodes = groupNodes(nodes, geometrySource);
+  const groupedEdges = groupEdges(edges, geometrySource);
+  assertGroupIdsUnique(groupedNodes, "node");
+  assertGroupIdsUnique(groupedEdges, "edge");
+
   return {
-    graphVersion: 1,
+    graphVersion: 2,
     source: {
       fileName: parsed.fileName,
       fileSize: parsed.fileSize,
       schema,
-      topologySource: (occtResult as any)?.geometryTopologySource || "unknown",
+      topologySource,
+      geometrySource,
+      geometryComplete: nativeTopology && meshList.length > 0,
+      options: { brepTopology: !!input.includeBrepTopology },
       kernelGeometry,
+      units: { length: "mm", area: "mm2", angle: "deg" },
       stableHash,
       nodeCount: nodes.length,
       edgeCount: edges.length,
-      estimatedTokens: estimateTokens(nodes, edges),
     },
-    nodes,
-    edges,
+    nodes: groupedNodes,
+    edges: groupedEdges,
   };
 }
